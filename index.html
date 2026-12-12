@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D E-Bike Skatepark</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #0d1117;
+      color: #f0f6fc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    #canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 58%;
+      background: #1a2436;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #top-left {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+    }
+    #gear-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(13, 17, 23, 0.75);
+      color: #fff;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    #player-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(13, 17, 23, 0.65);
+      padding: 4px 9px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 242, 254, 0.4);
+      text-shadow: 0 0 6px rgba(0, 242, 254, 0.7);
+    }
+    #brake-controls {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 10;
+    }
+    .mini-brake {
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #fff;
+      cursor: pointer;
+    }
+    #btn-brake { background: rgba(234, 179, 8, 0.85); color: #000; }
+    #btn-stop { background: rgba(239, 68, 68, 0.9); }
+    #btn-return-park {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1px solid #38bdf8;
+      background: rgba(14, 165, 233, 0.9);
+      color: #fff;
+      display: none;
+      z-index: 10;
+      cursor: pointer;
+    }
+    #speech-bubble {
+      position: absolute;
+      top: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffffff;
+      color: #111827;
+      padding: 6px 12px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+      z-index: 9;
+      white-space: nowrap;
+    }
+    #bottom-panel {
+      flex: 1;
+      background: #161b22;
+      border-top: 1px solid #30363d;
+      padding: 10px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #c9d1d9;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      height: 6px;
+    }
+    .action-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      background: #21262d;
+      color: #f0f6fc;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+      text-align: center;
+    }
+    .input-box {
+      flex: 1;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      background: #0d1117;
+      color: #fff;
+      font-size: 12px;
+    }
+    #settings-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 14px;
+    }
+    #settings-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88dvh;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 16px;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #30363d;
+      padding-bottom: 8px;
+    }
+    .shop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .shop-item {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .shop-item button {
+      margin-top: 2px;
+      padding: 5px;
+      border-radius: 6px;
+      border: none;
+      background: #238636;
+      color: #fff;
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .shop-item button.owned { background: #1f6feb; }
+    .shop-item button.selected { background: #6e7681; }
+    #btn-reset {
+      padding: 4px 8px;
+      font-size: 10px;
+      background: #7f1d1d;
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      border-radius: 6px;
+      align-self: flex-start;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-wrap">
+    <div id="top-left">
+      <button id="gear-btn" title="Настройки">⚙️</button>
+      <div id="player-tag">Mellstroy (@glavstroy)</div>
+    </div>
+
+    <button id="btn-return-park">Вернуться в скейт-парк</button>
+    <div id="speech-bubble">Я помылся!</div>
+
+    <div id="brake-controls">
+      <button id="btn-brake" class="mini-brake">Тормоз</button>
+      <button id="btn-stop" class="mini-brake">Стоп 0 км/ч</button>
+    </div>
+  </div>
+
+  <div id="bottom-panel">
+    <div class="control-row">
+      <div class="control-header">
+        <span>Скорость электробайка</span>
+        <span id="speed-label">15 км/ч</span>
+      </div>
+      <input type="range" id="speed-slider" min="0" max="100" value="10" />
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <span>Подъём колеса (Вилли)</span>
+        <span id="wheelie-label">0°</span>
+      </div>
+      <input type="range" id="wheelie-slider" min="0" max="85" value="0" />
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <span>На переднее колесо (Стоппи)</span>
+        <span id="stoppie-label">0°</span>
+      </div>
+      <div class="action-row">
+        <input type="range" id="stoppie-slider" min="0" max="85" value="0" style="flex:2" />
+        <button id="btn-stoppie-toggle" class="btn">Стоппи 85°</button>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <input type="text" id="promo-input" class="input-box" placeholder="Введите промокод..." />
+      <button id="btn-promo" class="btn" style="flex:0 0 95px;">Активировать</button>
+    </div>
+
+    <div class="action-row">
+      <button id="btn-export" class="btn">Копировать код сейва</button>
+      <input type="text" id="import-input" class="input-box" placeholder="Вставить код сейва..." />
+      <button id="btn-import" class="btn" style="flex:0 0 80px;">Загрузить</button>
+    </div>
+  </div>
+
+  <div id="settings-modal">
+    <div id="settings-card">
+      <div class="modal-top">
+        <div style="font-size:16px;font-weight:800;">$ <span id="coins-display">0</span></div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btn-sound" class="btn" style="padding:5px 9px;">Звук: ВКЛ</button>
+          <button id="btn-close-settings" class="btn" style="padding:5px 10px;background:#da3633;">Закрыть</button>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="btn-jump" class="btn">Прыжок (+5$ × множ.)</button>
+        <button id="btn-flip" class="btn">Сальто (+5$ × множ.)</button>
+        <button id="btn-spin" class="btn">360° (+5$ × множ.)</button>
+      </div>
+
+      <div class="control-row">
+        <div class="control-header">
+          <span>Отдаление камеры сзади</span>
+          <span id="cam-dist-label">10 м</span>
+        </div>
+        <input type="range" id="cam-dist-slider" min="5" max="28" value="10" />
+      </div>
+
+      <div style="font-size:13px;font-weight:700;margin-top:4px;">Магазин электробайков</div>
+      <div id="bikes-shop" class="shop-grid"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+        <span style="font-size:13px;font-weight:700;">Следы из-под колёс (20 шт.)</span>
+        <span style="font-size:11px;color:#58a6ff;">Открыто: <b id="trails-count">1</b>/20 | Множ: <b id="mult-display">×1.0</b></span>
+      </div>
+      <div id="trails-shop" class="shop-grid"></div>
+
+      <button id="btn-reset">Сброс прогресса</button>
+    </div>
+  </div>
+
+<script>
+const STORAGE_KEY = 'ebike_skatepark_save_v1';
+
+const BIKES = [
+  { id: 0, name: 'Стартовый байк', price: 0, maxSpeed: 120, color: 0x38bdf8 },
+  { id: 1, name: 'Стрит Про', price: 500, maxSpeed: 350, color: 0x22c55e },
+  { id: 2, name: 'Турбо Кросс', price: 2500, maxSpeed: 5000, color: 0xf59e0b },
+  { id: 3, name: 'Гипер Байк', price: 10000, maxSpeed: 1e24, color: 0xec4899 },
+  { id: 4, name: 'Легенда Космоса', price: 1000000, maxSpeed: 1e30, color: 0xa855f7 }
+];
+
+const TRAILS = Array.from({ length: 20 }, (_, i) => {
+  const price = i === 0 ? 0 : Math.round((110000 / 19) * i / 100) * 100;
+  const mult = +(1 + i * 0.45).toFixed(2);
+  const hue = (i * 360 / 20);
+  return { id: i, name: 'След #' + (i + 1), price: price, mult: mult, color: 'hsl(' + hue + ', 90%, 55%)' };
+});
+
+const PHRASES = [
